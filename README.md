@@ -8,7 +8,7 @@
 
 首次安装后，依次运行 `npm ci --ignore-scripts`、`npm test`、`npm run convert`。输入放在 `input/`，成品出现在 `output/`；两处不要嵌套。也可以用 `node txt-to-mdx.js drafts publish` 指定两个独立目录。转换器不必访问网络，安装时需能下载锁定依赖。YAML 损坏会报错退出，已有成品保留。代码围栏和行内代码中的 JSX 示例不会被清除。
 
-[查看完整维护记录](CHANGELOG.md)
+[查看完整维护记录](CHANGELOG.md) · [正式包真实复测](docs/ACCEPTANCE-1.1.2-20270101.md)
 
 ### 1.1.2 二次维护
 

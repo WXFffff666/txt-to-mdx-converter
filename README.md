@@ -1,8 +1,14 @@
-# TXT to MDX Converter
+# TXT to MDX Converter · v1.1.1
 
 🤖 **完全由 AI 构建** - Claude (Anthropic)
 
 **用 MDX 格式写博客，保存为 .txt 文件，一键转换成 .mdx 上传博客！**
+
+## 本次维护
+
+首次安装后，依次运行 `npm ci --ignore-scripts`、`npm test`、`npm run convert`。输入放在 `input/`，成品出现在 `output/`；两处不要嵌套。也可以用 `node txt-to-mdx.js drafts publish` 指定两个独立目录。转换器不必访问网络，安装时需能下载锁定依赖。YAML 损坏会报错退出，已有成品保留。代码围栏和行内代码中的 JSX 示例不会被清除。
+
+[查看 1.1.1 维护记录](CHANGELOG.md)
 
 ## 💡 这个工具是做什么的？
 
@@ -216,12 +222,13 @@ txt-to-mdx-converter/
 
 ### 方式 2：本地使用
 
-需要 Node.js 12+
+需要 Node.js 18+（推荐 22 LTS），首次运行先安装已锁定依赖。
 
 ```bash
 # 克隆仓库
 git clone https://github.com/WXFffff666/txt-to-mdx-converter.git
 cd txt-to-mdx-converter
+npm ci --ignore-scripts
 
 # 用 MDX 格式写博客，保存为 .txt 文件，放到 input/ 目录
 

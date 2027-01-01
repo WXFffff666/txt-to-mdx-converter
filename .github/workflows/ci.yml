@@ -1,0 +1,26 @@
+name: Converter regression tests
+on:
+  pull_request:
+    paths: ['txt-to-mdx.js', 'converter.test.js', 'package*.json', '.github/workflows/ci.yml']
+  push:
+    branches: [master]
+    paths: ['txt-to-mdx.js', 'converter.test.js', 'package*.json', '.github/workflows/ci.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm pack --ignore-scripts --dry-run

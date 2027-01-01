@@ -1,4 +1,4 @@
-# TXT to MDX Converter · v1.1.1
+# TXT to MDX Converter · v1.1.2
 
 🤖 **完全由 AI 构建** - Claude (Anthropic)
 
@@ -8,7 +8,13 @@
 
 首次安装后，依次运行 `npm ci --ignore-scripts`、`npm test`、`npm run convert`。输入放在 `input/`，成品出现在 `output/`；两处不要嵌套。也可以用 `node txt-to-mdx.js drafts publish` 指定两个独立目录。转换器不必访问网络，安装时需能下载锁定依赖。YAML 损坏会报错退出，已有成品保留。代码围栏和行内代码中的 JSX 示例不会被清除。
 
-[查看 1.1.1 维护记录](CHANGELOG.md)
+[查看完整维护记录](CHANGELOG.md)
+
+### 1.1.2 二次维护
+
+转换前会检测无效 UTF-8 和目标路径冲突，返回非零状态并保留旧成品（其他没有冲突的文件仍可生成）。引用、列表内的代码围栏和缩进字面块优先保护；正文字面转义、带引号属性及嵌套组件不会留下截断残片。文件需为有效 UTF-8，GBK 等编码请先由编辑器另存为 UTF-8。工具不执行 MDX；复杂的任意 JSX、JS 或自定义插件并非本转换器的完整解析范围，请在发布时仍预览结果。
+
+
 
 ## 💡 这个工具是做什么的？
 

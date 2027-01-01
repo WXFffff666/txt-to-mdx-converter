@@ -22,3 +22,75 @@ function exec(wd,args) {return spawnSync(process.execPath,[cli,...args],{cwd:wd,
 test('documented CLI converts nested uppercase TXT into separate output and leaves input unchanged',t=>{const wd=fixture(t);fs.mkdirSync(path.join(wd,'input','嵌套'),{recursive:true});const file=path.join(wd,'input','嵌套','hello.TXT');fs.writeFileSync(file,'# Hello');assert.equal(exec(wd,[]).status,0);assert.equal(fs.readFileSync(file,'utf8'),'# Hello');assert.equal(fs.existsSync(path.join(wd,'input','嵌套','hello.mdx')),false);assert.equal(meta(fs.readFileSync(path.join(wd,'output','嵌套','hello.mdx'),'utf8')).title,'Hello')})
 test('no input and overlapping trees exit nonzero',t=>{const wd=fixture(t);assert.notEqual(exec(wd,['missing','out']).status,0);fs.mkdirSync(path.join(wd,'posts'));assert.notEqual(exec(wd,['posts','posts/out']).status,0)})
 test('invalid input leaves previous output intact while good files convert',t=>{const wd=fixture(t);for(const d of ['a','b'])fs.mkdirSync(path.join(wd,d));fs.writeFileSync(path.join(wd,'a','bad.txt'),'---\nkey: [\n---');fs.writeFileSync(path.join(wd,'a','ok.txt'),'# ok');fs.writeFileSync(path.join(wd,'b','bad.mdx'),'old');const r=exec(wd,['a','b']);assert.notEqual(r.status,0);assert.equal(fs.readFileSync(path.join(wd,'b','bad.mdx'),'utf8'),'old');assert.ok(fs.existsSync(path.join(wd,'b','ok.mdx')));assert.deepEqual(fs.readdirSync(path.join(wd,'b')).sort(),['bad.mdx','ok.mdx'])})
+
+test('nested blockquote and list fences remain opaque and closed',()=>{
+  const quoted='> ~~~jsx\n> <Chart />\n> import X from "x"\n> ~~~'
+  const listed='- ```jsx\n  <Chart />\n  ```\n\n# End'
+  const source=quoted+'\n\n'+listed+'\n<Chart />'
+  assert.equal(body(convert(source)),quoted+'\n\n'+listed+'\n')
+})
+test('container fence ends without swallowing later prose',()=>{
+  assert.equal(body(convert('> ~~~jsx\n> <Chart />\nOutside <Chart />')), '> ~~~jsx\n> <Chart />\nOutside ')
+  assert.equal(body(convert('- ~~~jsx\n  <Chart />\nOutside <Chart />')), '- ~~~jsx\n  <Chart />\nOutside ')
+})
+test('indented code examples remain intact, including spacer lines',()=>{
+  const sample='Example:\n\n    <Chart />\n\n\n    import X from "x"'
+  assert.equal(body(convert(sample)),sample)
+})
+test('quoted JSX attributes and nested same-name components are removed without leaked tails',()=>{
+  const input='Before\n<VideoPlayer title="a > b" />\n<Demo value={{ text: ">" }}><Demo>inner</Demo>outer</Demo>\nAfter'
+  assert.equal(body(convert(input)),'Before\n\nAfter')
+})
+test('Unicode truncation never splits surrogate pairs',()=>{
+  const value='A'.repeat(99)+'\u{1F33F}'+' B'.repeat(60)
+  const result=meta(convert(value))
+  assert.ok(result.title.endsWith('\u{1F33F}'))
+  assert.equal(Array.from(result.title).length,100)
+  const v2=meta(convert('A'.repeat(149)+'\u{1F33F}'+' later'))
+  assert.equal(v2.summary,'A'.repeat(149)+'\u{1F33F}\u2026')
+})
+test('malformed UTF-8 is rejected and previous output is untouched',t=>{
+  const wd=fixture(t);for(const d of ['input','output'])fs.mkdirSync(path.join(wd,d));
+  fs.writeFileSync(path.join(wd,'input','legacy.txt'),Buffer.from([0xe9,0x41,0xff]));
+  fs.writeFileSync(path.join(wd,'input','ok.txt'),'# valid');fs.writeFileSync(path.join(wd,'output','legacy.mdx'),'existing');
+  const r=exec(wd,[]);assert.notEqual(r.status,0);assert.match(r.stderr,/UTF-8/i);
+  assert.equal(fs.readFileSync(path.join(wd,'output','legacy.mdx'),'utf8'),'existing');
+  assert.ok(fs.existsSync(path.join(wd,'output','ok.mdx')))
+})
+test('duplicate prospective output names fail without replacing either version',t=>{
+  const wd=fixture(t);for(const d of ['input','output'])fs.mkdirSync(path.join(wd,d));
+  const src=path.join(wd,'input');fs.writeFileSync(path.join(src,'note.txt'),'one');
+  const alias=path.join(src,'note.TXT');
+  // Linux CI covers truly distinct case variants; Windows/macOS filesystems may alias these names.
+  if(fs.existsSync(alias)){t.skip('case-insensitive filesystem');return}
+  fs.writeFileSync(alias,'two');fs.writeFileSync(path.join(src,'ok.txt'),'# valid');fs.writeFileSync(path.join(wd,'output','note.mdx'),'existing');
+  const r=exec(wd,[]);assert.notEqual(r.status,0);assert.match(r.stderr,/collision/i)
+  assert.equal(fs.readFileSync(path.join(wd,'output','note.mdx'),'utf8'),'existing');
+  assert.ok(fs.existsSync(path.join(wd,'output','ok.mdx')))
+})
+
+// Existing files cannot be turned into a directory merely by naming another input.
+test('a file/directory output conflict is detected before either write',t=>{
+  const wd=fixture(t);const src=path.join(wd,'input')
+  fs.mkdirSync(path.join(src,'note.mdx'),{recursive:true});fs.mkdirSync(path.join(wd,'output'))
+  fs.writeFileSync(path.join(src,'note.txt'),'one');fs.writeFileSync(path.join(src,'note.mdx','child.txt'),'two')
+  fs.writeFileSync(path.join(src,'ok.txt'),'# valid');fs.writeFileSync(path.join(wd,'output','note.mdx'),'prior')
+  const r=exec(wd,[]);assert.notEqual(r.status,0);assert.match(r.stderr,/collision/i)
+  assert.equal(fs.readFileSync(path.join(wd,'output','note.mdx'),'utf8'),'prior')
+  assert.ok(fs.existsSync(path.join(wd,'output','ok.mdx')))
+})
+test('escaped markup remains literal',()=>{assert.equal(body(convert('Use \\<Chart />. <Chart />')),'Use \\<Chart />. ')})
+
+test('over-indented pseudo closing fence remains literal',()=>{
+  const v='~~~jsx\n    ~~~\n<Chart />\n~~~'
+  assert.equal(body(convert(v)),v)
+})
+test('canonically identical Unicode output names are rejected portably',t=>{
+  const wd=fixture(t);for(const d of ['input','output'])fs.mkdirSync(path.join(wd,d));
+  const src=path.join(wd,'input'), one='caf\u00e9.txt', two='cafe\u0301.txt'
+  fs.writeFileSync(path.join(src,one),'one');
+  if(fs.existsSync(path.join(src,two))){t.skip('normalization-insensitive filesystem');return}
+  fs.writeFileSync(path.join(src,two),'two');
+  const r=exec(wd,[]);assert.notEqual(r.status,0);assert.match(r.stderr,/collision/i)
+  assert.deepEqual(fs.readdirSync(path.join(wd,'output')),[])
+})

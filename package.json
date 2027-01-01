@@ -1,6 +1,6 @@
 {
   "name": "txt-to-mdx-converter",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "🤖 用 MDX 格式写博客，保存为 .txt 文件，一键转换成 .mdx 上传博客！自动清理组件、修复格式。Built by AI (Claude).",
   "main": "txt-to-mdx.js",
   "bin": {
